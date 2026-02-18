@@ -314,8 +314,8 @@ export default function BloomingSketch() {
         };
 
         const drawFlower = (t: number) => {
-          // t: 0..1 bloom growth
-          const g = easeOutCubic(t);
+          // t: pre-eased bloom progress (caller provides easing)
+          const g = t;
 
           // Subtle breathing
           const breathe = 1 + Math.sin(p.millis() * 0.0012) * 0.02;
@@ -509,7 +509,6 @@ export default function BloomingSketch() {
           } else {
             bloomStage = "full";
             budT = 1;
-            burstT = 1;
           }
 
           // g: actual bloom growth value fed to drawFlower
