@@ -76,8 +76,8 @@ export default function BloomingSketch() {
 
           // Palette (barren)
           const baseHue = p.random(28, 42); // ochre range
-          const baseSat = p.random(25, 40);
-          const baseBri = p.random(40, 55);
+          const baseSat = p.random(30, 48);
+          const baseBri = p.random(35, 50);
 
           ground.noStroke();
           ground.background(baseHue, baseSat, baseBri, 100);
@@ -93,7 +93,7 @@ export default function BloomingSketch() {
             const h = baseHue + p.random(-6, 6);
             const s = baseSat + p.random(-10, 10);
             const b = baseBri + p.random(-12, 10);
-            const a = p.random(2, 8);
+            const a = p.random(4, 14);
             ground.fill(h, p.constrain(s, 0, 100), p.constrain(b, 0, 100), a);
             ground.ellipse(x, y, r, r);
           }
@@ -102,7 +102,7 @@ export default function BloomingSketch() {
           // Fine grain
           ground.loadPixels();
           for (let i = 0; i < ground.pixels.length; i += 4) {
-            const n = (p.random() - 0.5) * 14; // add grain
+            const n = (p.random() - 0.5) * 28; // add grain
             ground.pixels[i] = p.constrain(ground.pixels[i] + n, 0, 255);
             ground.pixels[i + 1] = p.constrain(ground.pixels[i + 1] + n, 0, 255);
             ground.pixels[i + 2] = p.constrain(ground.pixels[i + 2] + n, 0, 255);
@@ -211,18 +211,18 @@ export default function BloomingSketch() {
           // Dark cracks + faint highlight edge to create depth
           for (const path of cracks) {
             // Shadow
-            ground.stroke(30, 55, 10, 70 * path.darkness);
-            ground.strokeWeight(path.width * 1.8);
+            ground.stroke(30, 55, 10, 88 * path.darkness);
+            ground.strokeWeight(path.width * 2.4);
             drawPath(ground, path.points);
 
             // Core
-            ground.stroke(25, 65, 6, 90 * path.darkness);
+            ground.stroke(25, 65, 6, 100 * path.darkness);
             ground.strokeWeight(path.width);
             drawPath(ground, path.points);
 
             // Tiny highlight (raised edge)
-            ground.stroke(35, 20, 70, 10);
-            ground.strokeWeight(Math.max(0.6, path.width * 0.35));
+            ground.stroke(35, 20, 70, 22);
+            ground.strokeWeight(Math.max(0.6, path.width * 0.45));
             drawPathOffset(ground, path.points, 1.2, -0.8);
           }
 
@@ -258,6 +258,11 @@ export default function BloomingSketch() {
 
         const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
         const easeInOutSine = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
+        const easeOutBack = (t: number): number => {
+          const c1 = 1.70158;
+          const c3 = c1 + 1;
+          return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+        };
 
         const spawnDust = (count: number, strength: number) => {
           for (let i = 0; i < count; i++) {
@@ -275,6 +280,37 @@ export default function BloomingSketch() {
               size: p.random(1.0, 2.6),
             });
           }
+        };
+
+        const drawBud = (budT: number) => {
+          const g = easeOutCubic(budT);
+
+          // Short, thin stem
+          const stemLen = p.map(g, 0, 1, 0, Math.min(p.height, p.width) * 0.10);
+          const stemW = p.map(g, 0, 1, 0.3, 1.8);
+
+          p.push();
+          p.strokeCap(p.ROUND);
+          p.noFill();
+          p.stroke(110, 40, 38, 75);
+          p.strokeWeight(stemW);
+          p.line(bloomOrigin.x, bloomOrigin.y, bloomOrigin.x, bloomOrigin.y - stemLen);
+          p.pop();
+
+          // Bud head
+          const bx = bloomOrigin.x;
+          const by = bloomOrigin.y - stemLen;
+          const budSize = p.map(g, 0, 1, 2, 18);
+
+          p.push();
+          p.noStroke();
+          // Calyx (green)
+          p.fill(105, 55, 42, 80 * g);
+          p.ellipse(bx, by, budSize * 0.9, budSize * 1.6);
+          // Warm tip
+          p.fill(30, 45, 80, 60 * g);
+          p.ellipse(bx, by - budSize * 0.3, budSize * 0.55, budSize * 0.8);
+          p.pop();
         };
 
         const drawFlower = (t: number) => {
@@ -302,7 +338,7 @@ export default function BloomingSketch() {
           p.stroke(110, 35, 40, 80);
           p.strokeWeight(stemW);
 
-          const sway = (p.mouseX / p.width - 0.5) * 18 * easeInOutSine(g);
+          const sway = (p.mouseX / p.width - 0.5) * 8 * easeInOutSine(g);
           const x0 = bloomOrigin.x;
           const y0 = bloomOrigin.y;
           const x3 = bloomOrigin.x + sway;
@@ -381,9 +417,8 @@ export default function BloomingSketch() {
           if (p.frameCount % 2 === 0 && g > 0.12 && g < 0.55) {
             spawnDust(2, 1);
           }
-          if (p.mouseIsPressed && g > 0.2) {
-            // agitation
-            spawnDust(3, 1.7);
+          if (p.mouseIsPressed && g > 0.15) {
+            spawnDust(2, 1.2); // sustained drizzle
           }
 
           for (let i = dust.length - 1; i >= 0; i--) {
@@ -453,14 +488,37 @@ export default function BloomingSketch() {
           const cycle = 18;
           const phase = (seconds % cycle) / cycle; // 0..1
 
-          // Growth window: 0.10..0.65 then hold
-          let t = 0;
-          if (phase < 0.10) t = 0;
-          else if (phase < 0.65) t = p.map(phase, 0.10, 0.65, 0, 1);
-          else t = 1;
+          // Phase breakdown (18s loop):
+          // 0.00~0.08  dormant
+          // 0.08~0.35  bud growing (budT 0→1)
+          // 0.35~0.60  burst opening (burstT 0→1, easeOutBack)
+          // 0.60~1.00  full bloom hold
+          let budT = 0;
+          let burstT = 0;
+          let bloomStage: "dormant" | "bud" | "burst" | "full" = "dormant";
 
-          // Add subtle flicker so it doesn't feel static at full bloom
-          const g = p.constrain(t + (Math.sin(seconds * 0.8) * 0.01), 0, 1);
+          if (phase < 0.08) {
+            bloomStage = "dormant";
+          } else if (phase < 0.35) {
+            bloomStage = "bud";
+            budT = p.map(phase, 0.08, 0.35, 0, 1);
+          } else if (phase < 0.60) {
+            bloomStage = "burst";
+            budT = 1;
+            burstT = p.map(phase, 0.35, 0.60, 0, 1);
+          } else {
+            bloomStage = "full";
+            budT = 1;
+            burstT = 1;
+          }
+
+          // g: actual bloom growth value fed to drawFlower
+          let g = 0;
+          if (bloomStage === "burst") {
+            g = p.constrain(easeOutBack(burstT), 0, 1.12);
+          } else if (bloomStage === "full") {
+            g = p.constrain(1 + Math.sin(seconds * 0.8) * 0.01, 0, 1.05);
+          }
 
           // Local brightening around bloom (soil warmth)
           p.push();
@@ -474,14 +532,19 @@ export default function BloomingSketch() {
             bloomOrigin.y,
             r
           );
-          grad.addColorStop(0, `rgba(255, 224, 120, ${0.18 * g})`);
+          const warmthAlpha = bloomStage === "bud" ? budT * 0.05 : 0.18 * g;
+          grad.addColorStop(0, `rgba(255, 224, 120, ${warmthAlpha})`);
           grad.addColorStop(1, `rgba(255, 224, 120, 0)`);
           ctx.fillStyle = grad;
           ctx.fillRect(0, 0, p.width, p.height);
           p.pop();
 
-          // Flower + dust
-          drawFlower(g);
+          // Render based on stage
+          if (bloomStage === "bud") {
+            drawBud(budT);
+          } else if (bloomStage === "burst" || bloomStage === "full") {
+            drawFlower(g);
+          }
           drawDust(g);
 
           // Soft vignette to keep it cinematic
@@ -515,6 +578,10 @@ export default function BloomingSketch() {
             // Save current frame
             p.saveCanvas(`the-blooming-${seedRef.current}`, "png");
           }
+        };
+
+        p.mousePressed = () => {
+          spawnDust(12, 2.2);
         };
 
         // public API (from React)
