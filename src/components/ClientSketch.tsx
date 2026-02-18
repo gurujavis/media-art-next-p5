@@ -2,11 +2,10 @@
 
 import dynamic from "next/dynamic";
 
-const FlowFieldSketch = dynamic(
-  () => import("@/components/FlowFieldSketch"),
-  { ssr: false }
-);
+const BloomingSketch = dynamic(() => import("@/components/BloomingSketch"), {
+  ssr: false,
+});
 
 export default function ClientSketch() {
-  return <FlowFieldSketch />;
+  return <BloomingSketch />;
 }
