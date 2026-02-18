@@ -24,30 +24,86 @@ type Dust = {
   size: number;
 };
 
-const UI_FADE_MS = 500;
+const CONTROLS_HIDE_DELAY = 2000;
+const LONG_PRESS_DELAY = 500;
 
 export default function BloomingSketch() {
   const containerRef = useRef<HTMLDivElement>(null);
   const p5Ref = useRef<p5Type | null>(null);
   const pausedRef = useRef(false);
   const seedRef = useRef(0);
+  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [paused, setPaused] = useState(false);
-  const [showUI, setShowUI] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(false);
 
-  const randomizeSeed = useCallback(() => {
-    seedRef.current = Math.floor(Math.random() * 1_000_000);
-    const p = p5Ref.current;
-    if (p) {
-      p.noiseSeed(seedRef.current);
-      p.randomSeed(seedRef.current);
-    }
+  const showControls = useCallback(() => {
+    setControlsVisible(true);
+    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = setTimeout(() => {
+      setControlsVisible(false);
+    }, CONTROLS_HIDE_DELAY);
   }, []);
 
-  const togglePause = useCallback(() => {
+  const callRegenerate = useCallback(() => {
+    const p = p5Ref.current as any;
+    p?.__blooming?.regenerate?.();
+  }, []);
+
+  const callTogglePause = useCallback(() => {
     pausedRef.current = !pausedRef.current;
     setPaused(pausedRef.current);
   }, []);
+
+  const callSave = useCallback(() => {
+    const p = p5Ref.current as any;
+    p?.__blooming?.save?.();
+  }, []);
+
+  const handlePointerDown = useCallback(
+    () => {
+      showControls();
+      longPressTimerRef.current = setTimeout(() => {
+        callRegenerate();
+        longPressTimerRef.current = null;
+      }, LONG_PRESS_DELAY);
+    },
+    [showControls, callRegenerate]
+  );
+
+  const handlePointerUp = useCallback(() => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }, []);
+
+  const handlePointerMove = useCallback(() => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }, []);
+
+  const handleTouchStart = useCallback(
+    (e: React.TouchEvent) => {
+      if (e.touches.length === 2) {
+        callTogglePause();
+      }
+    },
+    [callTogglePause]
+  );
+
+  // Show controls on first mount + cleanup timers on unmount
+  useEffect(() => {
+    showControls();
+    return () => {
+      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+      if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+    };
+  }, [showControls]);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -440,30 +496,6 @@ export default function BloomingSketch() {
           }
         };
 
-        const drawTitle = () => {
-          if (!showUI) return;
-
-          p.push();
-          p.noStroke();
-          p.fill(0, 0, 0, 40);
-          p.rect(16, 16, 340, 132, 14);
-
-          p.fill(45, 10, 96, 92);
-          p.textSize(18);
-          p.textStyle(p.BOLD);
-          p.text("The Blooming (개화)", 32, 48);
-
-          p.fill(45, 10, 92, 70);
-          p.textStyle(p.NORMAL);
-          p.textSize(12);
-          p.text(
-            "A flower pushing through cracked earth.\nR: regenerate • Space: pause • S: save frame • H: toggle UI",
-            32,
-            72
-          );
-          p.pop();
-        };
-
         p.setup = () => {
           p.createCanvas(p.windowWidth, p.windowHeight);
           p.pixelDensity(1);
@@ -557,8 +589,6 @@ export default function BloomingSketch() {
           vctx.fillStyle = vgrad;
           vctx.fillRect(0, 0, p.width, p.height);
           p.pop();
-
-          drawTitle();
         };
 
         p.keyPressed = () => {
@@ -571,10 +601,9 @@ export default function BloomingSketch() {
             regenerate();
           }
           if (p.key === "h" || p.key === "H") {
-            setShowUI((v) => !v);
+            setShowInfo((v) => !v);
           }
           if (p.key === "s" || p.key === "S") {
-            // Save current frame
             p.saveCanvas(`the-blooming-${seedRef.current}`, "png");
           }
         };
@@ -593,6 +622,9 @@ export default function BloomingSketch() {
             pausedRef.current = !pausedRef.current;
             setPaused(pausedRef.current);
           },
+          save: () => {
+            p.saveCanvas(`the-blooming-${seedRef.current}`, "png");
+          },
         };
       };
 
@@ -608,50 +640,87 @@ export default function BloomingSketch() {
         p5Ref.current = null;
       }
     };
-  }, [showUI]);
+  }, []);
 
   return (
     <>
-      <div ref={containerRef} className="fixed inset-0 z-0" />
-
-      {/* Minimal UI (hidden by default; press H to toggle) */}
+      {/* p5 Canvas container */}
       <div
-        className={`fixed bottom-4 left-4 z-10 transition-opacity duration-[${UI_FADE_MS}ms] ${
-          showUI ? "opacity-100" : "opacity-0 pointer-events-none"
+        ref={containerRef}
+        className="fixed inset-0 z-0"
+        style={{ touchAction: "none" }}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
+        onPointerMove={handlePointerMove}
+        onTouchStart={handleTouchStart}
+      />
+
+      {/* Info panel (상단 좌측, showInfo일 때만) */}
+      <div
+        className={`fixed top-4 left-4 z-10 transition-opacity duration-500 ${
+          showInfo ? "opacity-100" : "opacity-0 pointer-events-none"
         }`}
       >
-        <div className="bg-black/40 backdrop-blur-sm rounded-xl p-3 border border-white/10 text-white/70 text-xs">
-          <div className="text-white font-semibold mb-1">The Blooming</div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => {
-                const p = p5Ref.current as any;
-                p?.__blooming?.regenerate?.();
-              }}
-              className="px-2 py-1 bg-white/10 hover:bg-white/20 rounded-md transition-colors cursor-pointer"
-            >
-              Regenerate (R)
-            </button>
-            <button
-              onClick={() => {
-                const p = p5Ref.current as any;
-                p?.__blooming?.togglePause?.();
-              }}
-              className="px-2 py-1 bg-white/10 hover:bg-white/20 rounded-md transition-colors cursor-pointer"
-            >
-              {paused ? "Resume" : "Pause"} (Space)
-            </button>
-          </div>
+        <div className="bg-black/50 backdrop-blur-sm rounded-xl p-4 border border-white/10 max-w-xs">
+          <p className="text-white font-semibold text-base mb-1">
+            The Blooming (개화)
+          </p>
+          <p className="text-white/60 text-xs leading-relaxed">
+            A flower pushing through cracked earth.
+          </p>
+          <p className="text-white/40 text-xs mt-2 hidden md:block">
+            R: regenerate · Space: pause · S: save · H: info
+          </p>
         </div>
       </div>
 
-      <button
-        onClick={() => setShowUI((v) => !v)}
-        className="fixed bottom-4 right-4 z-20 w-10 h-10 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white/70 text-sm transition-colors cursor-pointer"
-        title={showUI ? "Hide UI (H)" : "Show UI (H)"}
+      {/* Controls bar (하단 중앙, auto-hide) */}
+      <div
+        className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-20 transition-opacity duration-500 ${
+          controlsVisible ? "opacity-100" : "opacity-0 pointer-events-none"
+        }`}
       >
-        {showUI ? "×" : "?"}
-      </button>
+        <div className="flex gap-2 bg-black/50 backdrop-blur-sm rounded-2xl px-3 py-2 border border-white/10">
+          <button
+            onClick={(e) => { e.stopPropagation(); callRegenerate(); showControls(); }}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="w-11 h-11 flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/25 active:bg-white/30 transition-colors text-white text-xl cursor-pointer"
+            aria-label="Regenerate"
+            title="Regenerate (R)"
+          >
+            ↺
+          </button>
+          <button
+            onClick={(e) => { e.stopPropagation(); callTogglePause(); showControls(); }}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="w-11 h-11 flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/25 active:bg-white/30 transition-colors text-white text-xl cursor-pointer"
+            aria-label={paused ? "Resume" : "Pause"}
+            title={paused ? "Resume (Space)" : "Pause (Space)"}
+          >
+            {paused ? "▶" : "⏸"}
+          </button>
+          <button
+            onClick={(e) => { e.stopPropagation(); callSave(); showControls(); }}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="w-11 h-11 flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/25 active:bg-white/30 transition-colors text-white text-xl cursor-pointer"
+            aria-label="Save snapshot"
+            title="Save snapshot (S)"
+          >
+            ↓
+          </button>
+          <button
+            onClick={(e) => { e.stopPropagation(); setShowInfo((v) => !v); showControls(); }}
+            onPointerDown={(e) => e.stopPropagation()}
+            className={`w-11 h-11 flex items-center justify-center rounded-xl transition-colors text-white text-xl cursor-pointer ${
+              showInfo ? "bg-white/25" : "bg-white/10 hover:bg-white/25"
+            } active:bg-white/30`}
+            aria-label={showInfo ? "Hide info" : "Show info"}
+            title="Toggle info (H)"
+          >
+            ℹ
+          </button>
+        </div>
+      </div>
     </>
   );
 }

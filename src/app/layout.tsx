@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -13,8 +13,15 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Flow Field — Generative Media Art",
-  description: "Interactive particle flow field driven by 2D Perlin noise, built with Next.js and p5.js",
+  title: "The Blooming — Generative Media Art",
+  description: "A flower blooming from cracked earth. Procedural generative art built with Next.js and p5.js.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
 };
 
 export default function RootLayout({
