@@ -57,11 +57,6 @@ export default function BloomingSketch() {
     setPaused(pausedRef.current);
   }, []);
 
-  const callSave = useCallback(() => {
-    const p = p5Ref.current as any;
-    p?.__blooming?.save?.();
-  }, []);
-
   const handlePointerDown = useCallback(
     () => {
       showControls();
@@ -622,9 +617,6 @@ export default function BloomingSketch() {
             pausedRef.current = !pausedRef.current;
             setPaused(pausedRef.current);
           },
-          save: () => {
-            p.saveCanvas(`the-blooming-${seedRef.current}`, "png");
-          },
         };
       };
 
@@ -698,15 +690,6 @@ export default function BloomingSketch() {
             title={paused ? "Resume (Space)" : "Pause (Space)"}
           >
             {paused ? "▶" : "⏸"}
-          </button>
-          <button
-            onClick={(e) => { e.stopPropagation(); callSave(); showControls(); }}
-            onPointerDown={(e) => e.stopPropagation()}
-            className="w-11 h-11 flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/25 active:bg-white/30 transition-colors text-white text-xl cursor-pointer"
-            aria-label="Save snapshot"
-            title="Save snapshot (S)"
-          >
-            ↓
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); setShowInfo((v) => !v); showControls(); }}
